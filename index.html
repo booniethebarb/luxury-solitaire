@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<title>Luxury Solitaire</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#120c09">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solitaire">
+<link rel="icon" type="image/png" href="assets/brand/icon-192.png">
+<link rel="apple-touch-icon" href="assets/brand/touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0d0806; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         font-family: Georgia, "Times New Roman", serif; color: #d9bd80; text-align: center; padding: 20px; box-sizing: border-box; }
+  img { width: 104px; height: 104px; border-radius: 20px; }
+  h1 { font-weight: normal; font-size: 28px; margin: 18px 0 22px; color: #e8cc8a; }
+  form { width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 12px; }
+  form[hidden] { display: none; }
+  input[type=password], input[type=text] { font: inherit; font-size: 18px; padding: 12px; text-align: center; color: #f3e3bb;
+         background: #1a110c; border: 1px solid #8b6d36; border-radius: 6px; }
+  label.show { font-size: 14px; color: #a98f62; display: flex; gap: 8px; justify-content: center; align-items: center; }
+  button { font: inherit; font-size: 20px; padding: 12px; color: #f0d696; background: #1e1410; border: 1px solid #a88443; border-radius: 6px; }
+  button:disabled { opacity: 0.5; }
+  p { max-width: 320px; min-height: 3em; line-height: 1.5; font-size: 15px; color: #c3a672; }
+</style>
+</head>
+<body>
+<img src="assets/brand/icon-192.png" alt="">
+<h1>Luxury Solitaire</h1>
+<form id="lock" hidden>
+  <input id="word" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+  <label class="show"><input id="show" type="checkbox"> Show password</label>
+  <button id="open">Open</button>
+</form>
+<p id="said" role="status">Getting ready&hellip;</p>
+<script>
+  // The game's files are scrambled with a key made from the password. This page makes the key, checks it and keeps
+  // it on this device; sw.js then uses it to unscramble the files. The password itself is not kept anywhere.
+  (function () {
+    var SALT = 'QG1qampTn8XUlAiitL36GQ==', ROUNDS = 600000, CHECK = '3ola+m/86+3gj0a5I54msxgaONXcdNaRN44+R5kuxkY=';
+    var form = document.getElementById('lock'), word = document.getElementById('word'), said = document.getElementById('said');
+    function bytes(text) { return Uint8Array.from(atob(text), function (c) { return c.charCodeAt(0); }); }
+    function derive(password) {
+      return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(SALT), iterations: ROUNDS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      });
+    }
+    function opens(key) {
+      var data = bytes(CHECK);
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)).then(function () { return true; }, function () { return false; });
+    }
+    function store(mode, use) {
+      return new Promise(function (done, failed) {
+        var request = indexedDB.open('luxury-solitaire-lock', 1);
+        request.onupgradeneeded = function () { request.result.createObjectStore('keys'); };
+        request.onerror = function () { failed(request.error); };
+        request.onsuccess = function () {
+          var db = request.result, job = db.transaction('keys', mode), result = use(job.objectStore('keys'));
+          job.oncomplete = function () { db.close(); done(result.result); };
+          job.onerror = job.onabort = function () { db.close(); failed(job.error); };
+        };
+      });
+    }
+    // the worker must be answering this page before the game can be opened
+    function ready() {
+      return navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function () { return navigator.serviceWorker.ready; }).then(function () {
+        if (navigator.serviceWorker.controller) return;
+        return new Promise(function (done) { navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }); setTimeout(done, 3000); });
+      });
+    }
+    var sorry = 'This browser cannot open the game. Open the link in Safari or Chrome, not in a private window.';
+    if (!('serviceWorker' in navigator) || !window.crypto || !crypto.subtle || !window.indexedDB) { said.textContent = sorry; return; }
+
+    document.getElementById('show').addEventListener('change', function () { word.type = this.checked ? 'text' : 'password'; });
+    ready().then(function () { return store('readonly', function (keys) { return keys.get('key'); }); }).then(function (key) {
+      return (key ? opens(key) : Promise.resolve(false)).then(function (good) {
+        // the key works but this page came from the network (first load, or a forced reload): load again, once
+        if (good && !sessionStorage.getItem('reopened')) { sessionStorage.setItem('reopened', '1'); location.reload(); return; }
+        form.hidden = false;
+        said.textContent = key && !good ? 'The password has changed. Enter the new one.' : '';
+      });
+    }).catch(function () { said.textContent = sorry; });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var button = document.getElementById('open');
+      button.disabled = true; said.textContent = 'Checking…';
+      derive(word.value.trim()).then(function (key) {
+        return opens(key).then(function (good) {
+          if (!good) { button.disabled = false; said.textContent = 'That is not the password.'; return; }
+          return store('readwrite', function (keys) { return keys.put(key, 'key'); }).then(function () {
+            sessionStorage.removeItem('reopened');
+            location.reload();
+          });
+        });
+      }).catch(function () { button.disabled = false; said.textContent = sorry; });
+    });
+  })();
+</script>
+</body>
+</html>
