@@ -1,6 +1,6 @@
 // Keeps the whole game on the phone, so it opens at once and plays with no signal. A new build has a new name,
 // is fetched in the background and is used from the next opening.
-const CACHE = 'luxury-solitaire-01473fe2632c';
+const CACHE = 'luxury-solitaire-5e10d9f51a5e';
 const FILES = [
   './',
   'assets/brand/emblem.webp',

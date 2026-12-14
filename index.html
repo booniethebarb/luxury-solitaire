@@ -41,7 +41,7 @@
   // The game's files are scrambled with a key made from the password. This page makes the key, checks it and keeps
   // it on this device; sw.js then uses it to unscramble the files. The password itself is not kept anywhere.
   (function () {
-    var SALT = 'QG1qampTn8XUlAiitL36GQ==', ROUNDS = 600000, CHECK = '3ola+m/86+3gj0a5I54msxgaONXcdNaRN44+R5kuxkY=';
+    var SALT = 'QG1qampTn8XUlAiitL36GQ==', ROUNDS = 600000, CHECK = 'Kuwrvr6Csg2onIsKVItNMJUq3skB9LfSpjEBYuN1ikE=';
     var form = document.getElementById('lock'), word = document.getElementById('word'), said = document.getElementById('said');
     function bytes(text) { return Uint8Array.from(atob(text), function (c) { return c.charCodeAt(0); }); }
     function derive(password) {
